@@ -272,18 +272,87 @@ def download_jamie_dimon():
             download_file(url, d / f"{year}_jpmorgan_annual_report.pdf", f"{year} Annual Report")
             time.sleep(DELAY)
 
-# === 6. Charlie Munger - Daily Journal Corporation (2015-2023) ==============
+# === 6. Charlie Munger - Daily Journal Corporation (full history via SEC EDGAR)
 def download_charlie_munger():
-    print("\n--- Charlie Munger (Daily Journal Corporation) ---")
+    """
+    Charlie Munger's annual letters to shareholders are embedded in Daily Journal
+    Corporation's 10-K filings (DJCO is SEC-reporting; CIK 0000783412). SEC EDGAR
+    is the canonical, complete archive — superior to the Daily Journal IR page,
+    which is a SPA and only exposes the latest report.
+    """
+    import json
+    print("\n--- Charlie Munger (Daily Journal Corporation, via SEC EDGAR) ---")
     d = make_dir("06_charlie_munger")
-    download_file("https://ir.dailyjournal.com/hubfs/Annual%20Report%202025%20-%2020260120-1.pdf",
-                  d / "2025_daily_journal_annual_report.pdf", "2025 Annual Report (post-Munger)")
-    time.sleep(DELAY)
-    print("  [SCAN] Scraping Daily Journal IR page...")
-    links = scrape_pdf_links("https://ir.dailyjournal.com", base_url="https://ir.dailyjournal.com", keyword="annual")
-    for text, url in links:
-        fname = safe_filename(text or "daily_journal_report")
-        download_file(url, d / f"{fname}.pdf", text)
+
+    cik_padded = "0000783412"
+    cik_int = "783412"
+    sec_headers = {
+        **HEADERS,
+        # SEC requires a User-Agent identifying the requester. See:
+        # https://www.sec.gov/os/accessing-edgar-data
+        "User-Agent": "Shareholder Letters Archive research@example.com",
+        "Accept-Encoding": "gzip, deflate",
+    }
+
+    submissions_url = f"https://data.sec.gov/submissions/CIK{cik_padded}.json"
+    print(f"  [SCAN] Fetching SEC EDGAR submissions index (CIK {cik_padded})...")
+    try:
+        r = requests.get(submissions_url, headers=sec_headers, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+    except Exception as e:
+        print(f"  [FAIL] Cannot fetch SEC submissions: {e}")
+        return
+
+    filings = []  # (filing_date, accession, primary_doc)
+
+    def collect(block):
+        forms = block.get("form", [])
+        accs = block.get("accessionNumber", [])
+        docs = block.get("primaryDocument", [])
+        dates = block.get("filingDate", [])
+        for form, acc, doc, fd in zip(forms, accs, docs, dates):
+            # Include amendments too — 10-K/A may carry corrected Chairman's Letter
+            if form in ("10-K", "10-K/A", "10-KSB", "10-KSB/A"):
+                filings.append((fd, acc, doc, form))
+
+    collect(data.get("filings", {}).get("recent", {}))
+
+    # Pagination: older filings live in separate JSON files
+    for older in data.get("filings", {}).get("files", []):
+        older_url = f"https://data.sec.gov/submissions/{older['name']}"
+        try:
+            rr = requests.get(older_url, headers=sec_headers, timeout=30)
+            rr.raise_for_status()
+            collect(rr.json())
+            time.sleep(DELAY)
+        except Exception as e:
+            print(f"  [WARN] Cannot fetch older filings page {older['name']}: {e}")
+
+    if not filings:
+        print("  [WARN] No 10-K filings found on SEC EDGAR")
+        return
+
+    print(f"  [INFO] Found {len(filings)} 10-K filings on SEC EDGAR")
+
+    for filing_date, acc, primary, form in sorted(filings):
+        year = filing_date[:4]
+        acc_clean = acc.replace("-", "")
+        url = f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{acc_clean}/{primary}"
+        ext = Path(primary).suffix or ".htm"
+        suffix = "10ka" if form.endswith("/A") else "10k"
+        dest = d / f"{year}_djco_{suffix}{ext}"
+        if dest.exists():
+            print(f"  [SKIP] {dest.name}")
+            time.sleep(DELAY)
+            continue
+        try:
+            rr = requests.get(url, headers=sec_headers, timeout=60)
+            rr.raise_for_status()
+            dest.write_bytes(rr.content)
+            print(f"  [OK] {year} {form} ({len(rr.content):,} bytes) -> {dest.name}")
+        except Exception as e:
+            print(f"  [FAIL] {year} {form}: {e}")
         time.sleep(DELAY)
 
 # === Google Drive Integration ================================================

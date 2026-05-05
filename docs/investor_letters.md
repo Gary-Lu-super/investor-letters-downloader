@@ -11,7 +11,7 @@
 | 3 | **Bill Ackman** | Pershing Square Holdings | 2015 – 2025 |
 | 4 | **Larry Fink** | BlackRock | 2012 – 2024（CEO 信 + Annual Reports） |
 | 5 | **Jamie Dimon** | JPMorgan Chase | 2006 – 2024 |
-| 6 | **Charlie Munger** | Daily Journal Corporation | 2015 – 2025 |
+| 6 | **Charlie Munger** | Daily Journal Corporation（SEC EDGAR 10-K） | 2002 – 2025（24 份 10-K，含 Munger 任 Chairman 全期，並含 2023 對 Munger 的 tribute） |
 
 ## 安裝
 
@@ -47,7 +47,7 @@ investor_letters/
 ├── 03_bill_ackman/       # Annual Reports 2015-2025
 ├── 04_larry_fink/        # CEO Letters 2018-2024 + Annual Reports 2012-2023
 ├── 05_jamie_dimon/       # CEO Letters 2018-2024 + Annual Reports 2006-2017
-└── 06_charlie_munger/    # Daily Journal Annual Reports
+└── 06_charlie_munger/    # Daily Journal 10-K filings, 2002-2025（含 Munger 親簽 Chairman's Letter）
 ```
 
 ## Google Drive Integration

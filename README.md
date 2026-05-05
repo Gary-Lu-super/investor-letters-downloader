@@ -19,7 +19,7 @@
 | 3 | **Bill Ackman** | Pershing Square Holdings | 2015 – 2025 |
 | 4 | **Larry Fink** | BlackRock | 2012 – 2024 |
 | 5 | **Jamie Dimon** | JPMorgan Chase | 2006 – 2024 |
-| 6 | **Charlie Munger** | Daily Journal Corporation | 2015 – 2025 |
+| 6 | **Charlie Munger** | Daily Journal Corporation（SEC EDGAR 10-K） | 2002 – 2025（24 份 10-K，含 Munger 任 Chairman 全期） |
 
 ---
 
