@@ -1,0 +1,65 @@
+# --- Downloaded data (regenerable; too large for GitHub) ---
+data/*
+!data/.gitkeep
+investor_letters/
+buffett_letters/
+Howard_Marks_Memos/
+dimon_2026_youtube/
+jpm_dimon_shareholder_letters_test/
+combined/
+markdown/
+metadata/
+pdf/
+txt/
+logs/
+*.pdf
+*.PDF
+
+# --- Google Drive credentials (NEVER commit) ---
+credentials.json
+gdrive_token.pickle
+*.pickle
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# --- Virtual environments ---
+.venv/
+venv/
+ENV/
+env/
+
+# --- Tooling ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*~
