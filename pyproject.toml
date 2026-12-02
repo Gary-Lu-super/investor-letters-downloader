@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shareholder-letters"
-version = "0.3.1"
-description = "Download Berkshire Hathaway shareholder letters to your machine, optionally into NotebookLM."
+version = "0.4.0"
+description = "Download Berkshire Hathaway shareholder letters to your own machine."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { file = "LICENSE" }
-keywords = ["investing", "shareholder-letters", "berkshire-hathaway", "buffett", "notebooklm"]
+keywords = ["investing", "shareholder-letters", "berkshire-hathaway", "buffett"]
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -25,7 +25,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-notebook = ["google-auth-oauthlib>=1.2.0"]  # only for --notebook
 dev = ["pytest>=7.0"]
 
 [project.scripts]

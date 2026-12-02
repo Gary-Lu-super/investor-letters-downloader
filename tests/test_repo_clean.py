@@ -14,7 +14,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# Formats the downloaders produce or the notebook accepts.
+# Formats the downloader produces, or that letters commonly come in.
 CONTENT_SUFFIXES = {
     ".pdf", ".html", ".htm", ".txt", ".epub", ".doc", ".docx", ".rtf", ".odt",
     ".pptx", ".csv", ".vtt", ".srt", ".zip",

@@ -2,7 +2,6 @@
 
 Usage:
     python -m shareholder_letters                 # download the letters to data/berkshire/
-    python -m shareholder_letters --notebook      # ...and also add them to NotebookLM
     python -m shareholder_letters --help
 """
 from __future__ import annotations

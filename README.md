@@ -2,14 +2,9 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-> Download every Berkshire Hathaway shareholder letter (1977 – latest) from the official site to **your own machine**. If you want, one extra flag also adds them to NotebookLM.
+> Download every Berkshire Hathaway shareholder letter (1977 – latest) from the official site to **your own machine**. No account or sign-in needed.
 
 > 📌 **This repository contains code only — no letter content.** You download the letters yourself, from the official source, onto your own computer. See the [copyright notice](#copyright-notice).
-
-| | What it does | What you need |
-|---|---|---|
-| **Default** | Downloads all the letters into a local folder | Python only — no account of any kind |
-| **Optional** `--notebook` | After downloading, also adds them to a Gemini Notebook (NotebookLM) notebook | A Google account and a one-time authorization setup |
 
 ---
 
@@ -33,8 +28,6 @@ Requires Python 3.9 or later.
 
 ## Usage
 
-### Download to your machine (default)
-
 ```bash
 python -m shareholder_letters
 ```
@@ -50,18 +43,6 @@ python -m shareholder_letters --start-year 2000 --end-year 2024
 ```
 
 Running it again skips files you already have, so running it once a year picks up just the new letter.
-
-### Optional: add to NotebookLM
-
-```bash
-pip install -e ".[notebook]"
-python -m shareholder_letters --notebook
-```
-
-This downloads to your machine as usual, then uses Google's official Gemini Notebook API (the product formerly called NotebookLM) to create a notebook and add each year's letter as a source.
-It needs a one-time Google authorization setup (about 5 minutes); the steps are in [docs/notebooklm.md](docs/notebooklm.md).
-
-Without `--notebook` the program never contacts Google and needs no Google packages.
 
 ---
 
@@ -94,10 +75,20 @@ Source: <https://www.berkshirehathaway.com/letters/letters.html>
 |---|---|
 | `--out DIR` | Download folder (default `data/berkshire`) |
 | `--start-year` / `--end-year` | Year range (default 1977 – latest) |
-| `--skip-download` | Do not contact the official site; use files already downloaded |
-| `--notebook` | Optional: add the letters to NotebookLM after downloading. Related options are in [docs/notebooklm.md](docs/notebooklm.md) |
+| `--skip-download` | Do not contact the official site; only use files already downloaded |
 
 Full list: `python -m shareholder_letters --help`
+
+---
+
+## Using the letters in NotebookLM or similar tools
+
+This program only downloads. To study the letters in a tool such as NotebookLM, add the local files yourself in that tool's own upload screen:
+
+- the PDFs in `original/` (1998 – latest)
+- the text files in `text/` (1977 – 1997) — use these rather than the HTML originals, which such tools often do not accept
+
+Keep any notebook that holds these letters private.
 
 ---
 
@@ -108,8 +99,8 @@ Full list: `python -m shareholder_letters --help`
 - The letters are copyrighted by their author and Berkshire Hathaway (the official site itself states that the letters include copyrighted material).
   This project's MIT license **covers the code only**, not any document you download with it.
 - The program simply fetches the letters from the **official public source** onto **your own machine**, for personal reading and research.
-- Do not commit downloaded files to a repository, post them publicly, or redistribute them in any other way. Keep any notebook that holds these letters private.
-- Downloaded data (`data/`, and formats such as `*.pdf`, `*.html`, `*.txt`) and all credential files are excluded by `.gitignore`.
+- Do not commit downloaded files to a repository, post them publicly, or redistribute them in any other way.
+- Downloaded data (`data/`, and formats such as `*.pdf`, `*.html`, `*.txt`) is excluded by `.gitignore`.
   `tests/test_repo_clean.py` checks that git tracks no letter-like files, credentials, or unusually large files. Please run `pytest` before opening a pull request.
 - If you are a rights holder and believe something here is inappropriate, please open an issue.
 
@@ -118,7 +109,7 @@ Full list: `python -m shareholder_letters --help`
 ## Development and tests
 
 ```bash
-pip install -e ".[notebook,dev]"
+pip install -e ".[dev]"
 pytest
 ```
 
@@ -138,10 +129,7 @@ investor-letters-downloader/
 │   └── shareholder_letters/
 │       ├── __init__.py
 │       ├── __main__.py             # python -m shareholder_letters
-│       └── fetch_berkshire.py      # download + optional NotebookLM sync
-├── docs/
-│   ├── notebooklm.md               # NotebookLM setup and limits (English)
-│   └── notebooklm.zh-TW.md         # same, in Traditional Chinese
+│       └── fetch_berkshire.py      # the downloader
 ├── tests/                          # offline tests + repository content check
 └── data/                           # git-ignored — where downloads land
 ```
@@ -150,7 +138,7 @@ investor-letters-downloader/
 
 - Downloads use only the official public pages, with a 1-second pause between requests.
 - The program identifies itself to the site by its own name, `shareholder-letters/<version>`, rather than posing as a browser.
-- Files are written to a temporary name and then renamed, so an interrupted run never leaves a truncated file. PDFs are checked by their header so an error page is never saved as a PDF.
+- Files are written to a temporary name and then renamed, so an interrupted run never leaves a truncated file. PDFs are checked by their header, and HTML pages are checked to be a letter page, so an error page is never saved as a letter.
 - The 1998–2002 PDFs have irregular file names on the site (for example `final1999pdf.pdf`); a lookup table is built in.
 - The latest year defaults to last year (the letter for year N is published early in year N+1). If the site has not published it yet, you see `not published yet`, which is not counted as a failure.
 

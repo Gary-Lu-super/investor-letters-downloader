@@ -1,6 +1,2 @@
-# Required: download the letters to your machine
 requests>=2.31.0
 beautifulsoup4>=4.12.0
-
-# Optional: Google sign-in, only needed for --notebook (Gemini Notebook / NotebookLM)
-google-auth-oauthlib>=1.2.0

@@ -1,3 +1,3 @@
-"""Download Berkshire Hathaway shareholder letters to your machine, optionally into NotebookLM."""
+"""Download Berkshire Hathaway shareholder letters to your own machine."""
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"

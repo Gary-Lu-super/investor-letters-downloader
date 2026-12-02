@@ -26,7 +26,7 @@ logs/
 *.docx
 *.part
 
-# --- Google credentials and tokens (NEVER commit) ---
+# --- Credentials and tokens (NEVER commit) ---
 credentials.json
 client_secret*.json
 *token*.json
