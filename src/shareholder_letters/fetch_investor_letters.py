@@ -9,6 +9,7 @@ Usage:
   python download_investor_letters.py --gdrive
   python download_investor_letters.py --gdrive --notebook
   python download_investor_letters.py --skip-download --gdrive
+  python download_investor_letters.py --only buffett --gdrive   # Berkshire letters only
 
 Dependencies:
   pip install requests beautifulsoup4 tqdm
@@ -20,6 +21,11 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 from tqdm import tqdm
+
+try:  # package import (python -m shareholder_letters investors)
+    from .fetch_berkshire import letter_sources as berkshire_letter_sources
+except ImportError:  # executed directly as a script
+    from fetch_berkshire import letter_sources as berkshire_letter_sources
 
 # Fix Windows console UTF-8 encoding
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -79,23 +85,23 @@ def scrape_pdf_links(url, base_url=None, keyword=""):
 def download_buffett():
     print("\n--- Warren Buffett (Berkshire Hathaway) ---")
     d = make_dir("01_warren_buffett")
-    for year in range(1977, 1998):
-        url = f"https://www.berkshirehathaway.com/letters/{year}.html"
-        dest = d / f"{year}_letter.html"
-        if not dest.exists():
-            try:
-                r = requests.get(url, headers=HEADERS, timeout=15)
-                r.raise_for_status()
-                dest.write_text(r.text, encoding="utf-8", errors="replace")
-                print(f"  [OK] {year} (HTML)")
-            except Exception as e:
-                print(f"  [FAIL] {year}: {e}")
+    # URLs come from fetch_berkshire: the 1998-2002 PDFs do not follow the
+    # {year}ltr.pdf pattern, and the year range tracks the latest letter.
+    for src in berkshire_letter_sources():
+        if src.kind == "pdf":
+            download_file(src.url, d / f"{src.year}_letter.pdf", f"{src.year} (PDF)")
         else:
-            print(f"  [SKIP] {year}")
-        time.sleep(DELAY)
-    for year in range(1998, 2026):
-        url = f"https://www.berkshirehathaway.com/letters/{year}ltr.pdf"
-        download_file(url, d / f"{year}_letter.pdf", f"{year} (PDF)")
+            dest = d / f"{src.year}_letter.html"
+            if not dest.exists():
+                try:
+                    r = requests.get(src.url, headers=HEADERS, timeout=15)
+                    r.raise_for_status()
+                    dest.write_text(r.text, encoding="utf-8", errors="replace")
+                    print(f"  [OK] {src.year} (HTML)")
+                except Exception as e:
+                    print(f"  [FAIL] {src.year}: {e}")
+            else:
+                print(f"  [SKIP] {src.year}")
         time.sleep(DELAY)
 
 # === 2. Howard Marks - Oaktree Capital (1990-present) =======================
@@ -432,8 +438,11 @@ def _gdrive_upload_one(service, file_path, folder_id):
         print(f"  [FAIL] Upload failed {file_path.name}: {e}")
         return None
 
-def upload_all_to_gdrive(service):
-    """Upload all investor_letters/ files to Google Drive. Returns (root_id, file_ids, url)."""
+def upload_all_to_gdrive(service, folders=None):
+    """Upload investor_letters/ files to Google Drive. Returns (root_id, file_ids, url).
+
+    folders: names of the investor sub-folders to upload; None uploads all of them.
+    """
     print("\n" + "=" * 55)
     print("  Uploading to Google Drive...")
     print("=" * 55)
@@ -441,6 +450,8 @@ def upload_all_to_gdrive(service):
     all_ids = []
     for investor_dir in sorted(OUTPUT_DIR.iterdir()):
         if not investor_dir.is_dir():
+            continue
+        if folders is not None and investor_dir.name not in folders:
             continue
         print(f"\n  [DIR] {investor_dir.name}")
         folder_id = _gdrive_find_or_create_folder(service, investor_dir.name, root_id)
@@ -461,7 +472,10 @@ def open_notebooklm(drive_url=""):
     print("  NotebookLM Integration")
     print("=" * 55)
     print()
-    print("  NotebookLM has no public API - manual import required.")
+    print("  Google Drive files cannot be added through the Gemini Notebook")
+    print("  (NotebookLM) API yet, so import them by hand with the steps below.")
+    print("  For Berkshire letters, this adds them automatically via the API:")
+    print("    python -m shareholder_letters berkshire --notebook")
     print("  Recommended: create one notebook per investor for best results.")
     print()
     print("  Steps:")
@@ -496,6 +510,32 @@ def open_notebooklm(drive_url=""):
 
 
 # === Main ===================================================================
+# --only key -> (output sub-folder, downloader)
+INVESTORS = {
+    "buffett": ("01_warren_buffett", download_buffett),
+    "marks": ("02_howard_marks", download_howard_marks),
+    "ackman": ("03_bill_ackman", download_bill_ackman),
+    "fink": ("04_larry_fink", download_larry_fink),
+    "dimon": ("05_jamie_dimon", download_jamie_dimon),
+    "munger": ("06_charlie_munger", download_charlie_munger),
+}
+INVESTOR_ALIASES = {"berkshire": "buffett"}
+
+
+def parse_only(value):
+    """'buffett,marks' -> ['buffett', 'marks'] (argparse type; rejects unknown names)."""
+    keys = []
+    for raw in value.split(","):
+        key = raw.strip().lower()
+        key = INVESTOR_ALIASES.get(key, key)
+        if key not in INVESTORS:
+            raise argparse.ArgumentTypeError(
+                f"unknown investor '{raw.strip()}' (choose from: {', '.join(INVESTORS)})")
+        if key not in keys:
+            keys.append(key)
+    return keys
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Investor Letters Batch Downloader + Google Drive + NotebookLM")
@@ -505,6 +545,9 @@ def main():
                         help="Open NotebookLM with import instructions (use with --gdrive)")
     parser.add_argument("--skip-download", action="store_true",
                         help="Skip download phase, go straight to GDrive upload")
+    parser.add_argument("--only", type=parse_only, default=list(INVESTORS), metavar="NAMES",
+                        help="Comma-separated investors to download/upload, e.g. 'buffett' "
+                             f"(choices: {', '.join(INVESTORS)}; default: all)")
     args = parser.parse_args()
 
     print("=" * 55)
@@ -515,12 +558,8 @@ def main():
     OUTPUT_DIR.mkdir(exist_ok=True)
 
     if not args.skip_download:
-        download_buffett()
-        download_howard_marks()
-        download_bill_ackman()
-        download_larry_fink()
-        download_jamie_dimon()
-        download_charlie_munger()
+        for key in args.only:
+            INVESTORS[key][1]()
 
     total = sum(1 for _ in OUTPUT_DIR.rglob("*") if _.is_file())
     print("\n" + "=" * 55)
@@ -536,7 +575,7 @@ def main():
         service = get_gdrive_service()
         if service is None:
             return
-        _, _, drive_url = upload_all_to_gdrive(service)
+        _, _, drive_url = upload_all_to_gdrive(service, [INVESTORS[key][0] for key in args.only])
 
     if args.notebook:
         open_notebooklm(drive_url)

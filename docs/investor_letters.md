@@ -36,7 +36,16 @@ python -m shareholder_letters investors --gdrive --notebook
 
 # 跳過下載，僅上傳已存在檔案
 python -m shareholder_letters investors --skip-download --gdrive
+
+# 只處理指定投資人（下載與上傳都只做這幾位），例如只要波克夏
+python -m shareholder_letters investors --only buffett --gdrive
+python -m shareholder_letters investors --only buffett,munger
 ```
+
+`--only` 可用的名稱：`buffett`（別名 `berkshire`）、`marks`、`ackman`、`fink`、`dimon`、`munger`，以逗號分隔。
+
+> 只要波克夏的信、而且想**自動**加進 NotebookLM？改用專用的
+> [`berkshire` 子指令](berkshire.md)，它透過官方 API 直接建立筆記本並上傳。
 
 ## 輸出結構
 
@@ -73,7 +82,9 @@ python -m shareholder_letters investors --gdrive
 
 ## NotebookLM Integration
 
-NotebookLM 沒有公開 API，要手動 import sources：
+Google 已推出官方的 Gemini Notebook API（NotebookLM 改名後的產品），但它目前**不接受 Google Drive 連結**當來源，
+所以經由 Drive 的這條路仍要手動 import。波克夏的信可用 [`berkshire --notebook`](berkshire.md) 全自動完成；
+其他投資人的檔案請照下列步驟：
 
 1. 開 [NotebookLM](https://notebooklm.google.com/)
 2. 點 **+ New Notebook**
