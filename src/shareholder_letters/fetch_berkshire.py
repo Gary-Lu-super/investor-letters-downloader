@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Berkshire Hathaway shareholder letters -> local files -> Gemini Notebook (NotebookLM).
+Berkshire Hathaway shareholder letters -> local files (-> optionally NotebookLM).
 
 Downloads the Chairman's letters (1977 - latest) from berkshirehathaway.com to a
-local, git-ignored folder and, with --notebook, adds them as sources to a
-notebook through Google's official Gemini Notebook API (the product formerly
-called NotebookLM).
+local, git-ignored folder. That is all it does by default. With --notebook it
+also adds the downloaded files as sources to a notebook through Google's
+official Gemini Notebook API (the product formerly called NotebookLM).
 
 Usage:
-  python -m shareholder_letters berkshire                      # download only
-  python -m shareholder_letters berkshire --notebook           # download + add to notebook
-  python -m shareholder_letters berkshire --skip-download --notebook
+  python -m shareholder_letters                              # download to data/berkshire/
+  python -m shareholder_letters --notebook                   # download, then add to a notebook
+  python -m shareholder_letters --skip-download --notebook   # add already-downloaded files
 
 The letters are copyrighted by their author. This tool only fetches them from
 the official site onto your own machine; it never redistributes them, and the
-download folder must stay out of version control. See docs/berkshire.md.
+download folder must stay out of version control. See README.md.
 
 Dependencies:
   pip install requests beautifulsoup4
@@ -404,7 +404,7 @@ Notebook authentication is not configured. Pick one:
      then re-run with --project PROJECT_ID
 
 Use a personal Google account that has opened {NOTEBOOK_WEB_URL} at least once.
-Details: docs/berkshire.md
+Details: docs/notebooklm.md
 """
 
 
@@ -616,8 +616,9 @@ def sync_to_notebook(
 # === CLI ====================================================================
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Download Berkshire Hathaway shareholder letters and add them to a "
-                    "Gemini Notebook (NotebookLM) notebook through the official API.")
+        description="Download Berkshire Hathaway shareholder letters to a local folder. "
+                    "Optionally (--notebook) also add them to a Gemini Notebook (NotebookLM) "
+                    "notebook through the official API.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_DIR,
                         help=f"Download folder (default: {DEFAULT_OUT_DIR}; keep it out of git)")
     parser.add_argument("--start-year", type=int, default=FIRST_YEAR,
@@ -627,7 +628,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--skip-download", action="store_true",
                         help="Do not contact berkshirehathaway.com; use files already downloaded")
     parser.add_argument("--notebook", action="store_true",
-                        help="Add the letters to a Gemini Notebook (NotebookLM) notebook")
+                        help="Optional: after downloading, also add the letters to a "
+                             "Gemini Notebook (NotebookLM) notebook")
     parser.add_argument("--notebook-title", default=DEFAULT_NOTEBOOK_TITLE,
                         help=f"Notebook to reuse or create (default: '{DEFAULT_NOTEBOOK_TITLE}')")
     parser.add_argument("--notebook-id", default=None,

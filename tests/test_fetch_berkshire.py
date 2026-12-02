@@ -308,3 +308,27 @@ def test_build_auth_reports_missing_client_secret(monkeypatch, tmp_path):
     monkeypatch.delenv(fb.ACCESS_TOKEN_ENV, raising=False)
     with pytest.raises(fb.SetupError, match="not found"):
         fb.build_auth(tmp_path / "nope.json", tmp_path / "cache.json", None)
+
+
+# --- command line ------------------------------------------------------------
+def test_default_run_only_downloads_and_never_touches_google(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_download(sources, out_dir, *, offline=False, **kwargs):
+        seen["out"], seen["offline"] = out_dir, offline
+        return [], []
+
+    monkeypatch.setattr(fb, "download_letters", fake_download)
+    monkeypatch.setattr(fb, "build_auth", lambda *a, **k: pytest.fail("no Google auth without --notebook"))
+    assert fb.main(["--out", str(tmp_path), "--end-year", "1978"]) == 0
+    assert seen == {"out": tmp_path, "offline": False}
+
+
+def test_entry_point_accepts_the_old_subcommand_spelling(monkeypatch):
+    from shareholder_letters import __main__ as cli
+
+    calls = []
+    monkeypatch.setattr(fb, "main", lambda argv: calls.append(argv) or 0)
+    assert cli.main(["--notebook"]) == 0
+    assert cli.main(["berkshire", "--notebook"]) == 0
+    assert calls == [["--notebook"], ["--notebook"]]

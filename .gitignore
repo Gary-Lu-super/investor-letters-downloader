@@ -1,6 +1,8 @@
 # --- Downloaded data (regenerable; too large for GitHub) ---
 data/*
 !data/.gitkeep
+# Output folders of earlier versions of this project. Kept ignored on purpose:
+# anyone who still has them locally must not commit the letters inside.
 investor_letters/
 buffett_letters/
 Howard_Marks_Memos/
