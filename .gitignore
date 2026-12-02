@@ -14,11 +14,23 @@ txt/
 logs/
 *.pdf
 *.PDF
+# Letter formats are ignored wherever they land, not only under data/:
+# the letters are copyrighted and this repository is code-only.
+*.html
+*.htm
+*.txt
+!requirements.txt
+*.epub
+*.docx
+*.part
 
-# --- Google Drive credentials (NEVER commit) ---
+# --- Google credentials and tokens (NEVER commit) ---
 credentials.json
+client_secret*.json
+*token*.json
 gdrive_token.pickle
 *.pickle
+.env
 
 # --- Python ---
 __pycache__/
