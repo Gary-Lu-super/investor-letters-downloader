@@ -54,14 +54,22 @@ python -m shareholder_letters --start-year 2000 --end-year 2024 --notebook
 1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立或選一個專案
 2. 啟用 **Gemini Notebook API**（`notebook.googleapis.com`）
 3. **Google Auth Platform → Data Access**，加入 scope `https://www.googleapis.com/auth/notebook`
-4. **Clients → Create client → Desktop app**，下載 JSON，存成 `client_secret.json` 放在執行指令的目錄
-5. 執行：
+4. **Google Auth Platform → Audience → Test users**，加入你自己的 Google 帳號（原因見下方說明）
+5. **Clients → Create client → Desktop app**，下載 JSON，存成 `client_secret.json` 放在執行指令的目錄
+6. 執行：
 
    ```bash
    python -m shareholder_letters --notebook
    ```
 
-   第一次會開瀏覽器請你授權，之後 token 會快取在 `~/.config/shareholder-letters/`，不用再授權。
+   第一次會開瀏覽器請你授權，之後 token 會快取在 `~/.config/shareholder-letters/`。
+
+> **關於「Testing」狀態。** 個人帳號新建的 OAuth 應用程式，對象類型是 *External*、發布狀態是 *Testing*。在 Testing 狀態下：
+>
+> - 只有列在 **Test users** 裡的帳號可以登入。跳過步驟 4 的話，Google 會擋下登入。
+> - Google 會在同意授權的 **7 天**後讓授權失效。失效時程式會自動再開一次瀏覽器讓你重新登入。
+>
+> 不想每週登入一次的話，可以把應用程式發布（**Audience → Publish app**，狀態變成 *In production*）。之後登入時 Google 可能會顯示「未經驗證的應用程式」警告，對個人自用的工具來說是正常的。
 
 ### 方式 B：gcloud
 
@@ -91,6 +99,8 @@ python -m shareholder_letters --notebook
 - **可安全重跑**：筆記本裡已有同名來源就跳過，只補缺的（例如每年新出的那一封）。
   之前處理失敗（`FAILED`）的來源會重新上傳。
 - 上傳會自動控速（API 限制每位使用者每分鐘 20 個來源），遇到 `429` 會依伺服器指示等待後重試。
+- 重試後 API 仍回 `429` 時，程式會停止，不會把剩下的每封信都試一遍。筆記本的來源數達到上限時也是這種回應。
+- 上傳途中若登入或權限失效，程式會停止，並照樣回報已加入的數量與還沒嘗試的封數。重跑會從中斷處接續。
 - 上傳後會等到每個來源變成 `ACTIVE`／`FAILED` 再回報結果。
 - 完成後到 <https://notebook.google.com> 開啟該筆記本即可提問。
 

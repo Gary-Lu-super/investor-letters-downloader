@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shareholder-letters"
-version = "0.3.0"
+version = "0.3.1"
 description = "Download Berkshire Hathaway shareholder letters to your machine, optionally into NotebookLM."
 readme = "README.md"
 requires-python = ">=3.9"

@@ -65,6 +65,10 @@ PDF_NAME_OVERRIDES = {
 # (tested), so identify this tool by its own name rather than pose as a browser.
 USER_AGENT = f"shareholder-letters/{__version__} (personal research downloader)"
 DOWNLOAD_DELAY = 1.0  # seconds between requests to the Berkshire site
+# Every HTML letter page carries the company name (checked on all of 1977-1997).
+# A proxy or captive-portal page served with HTTP 200 does not, so it is rejected
+# instead of being saved as a letter and then skipped forever.
+HTML_LETTER_MARKER = b"BERKSHIRE HATHAWAY"
 DEFAULT_OUT_DIR = Path("data") / "berkshire"
 
 # === Gemini Notebook API (https://developers.google.com/notebook) ===========
@@ -143,6 +147,8 @@ def html_to_text(raw: bytes) -> str:
     # <pre> blocks carry hand-aligned tables: keep their whitespace verbatim.
     verbatim: list[str] = []
     for pre in soup.find_all("pre"):
+        for br in pre.find_all("br"):
+            br.replace_with("\n")  # still a line break inside <pre>
         verbatim.append(pre.get_text())
         pre.replace_with(f"{_PARA}\x00{len(verbatim) - 1}\x00{_PARA}")
 
@@ -242,10 +248,12 @@ def download_letters(
                     continue
                 resp.raise_for_status()
                 data = resp.content
-                if source.kind == "pdf" and not data.startswith(b"%PDF"):
-                    raise ValueError("response is not a PDF")
                 if not data:
                     raise ValueError("empty response")
+                if source.kind == "pdf" and not data.startswith(b"%PDF"):
+                    raise ValueError("response is not a PDF")
+                if source.kind == "html" and HTML_LETTER_MARKER not in data.upper():
+                    raise ValueError("response does not look like a Berkshire letter page")
                 _atomic_write(letter.original, data)
                 print(f"  [OK] {source.year} ({source.kind.upper()}, {len(data):,} bytes)")
             except Exception as exc:  # keep going; one bad year should not stop the rest
@@ -254,16 +262,25 @@ def download_letters(
                 sleep(delay)
                 continue
             sleep(delay)
-        _ensure_text(source, letter)
+        try:
+            _ensure_text(source, letter)
+        except Exception as exc:  # same rule as above: one bad year must not stop the rest
+            print(f"  [FAIL] {source.year}: could not convert to text: {exc}")
+            failed.append(source.year)
+            continue
         letters.append(letter)
     return letters, failed
 
 
 # === Gemini Notebook API client =============================================
 class NotebookAPIError(RuntimeError):
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str, *, fatal: Optional[bool] = None):
         super().__init__(f"HTTP {status}: {message}" if status else message)
         self.status = status
+        # Fatal: the next letter would fail the same way, so a batch stops here.
+        # That is bad credentials, a missing notebook, or a 429 that outlasted
+        # every retry (the caller only ever sees a 429 once retries are used up).
+        self.fatal = status in (401, 403, 404, 429) if fatal is None else fatal
 
 
 class SetupError(RuntimeError):
@@ -285,6 +302,12 @@ def _error_message(resp: requests.Response) -> str:
         message += (
             f" (Check that the token has the {NOTEBOOK_SCOPE} scope, that the Gemini Notebook API is"
             f" enabled in your Google Cloud project, and that --project is set when using gcloud credentials.)"
+        )
+    elif resp.status_code == 429:
+        message += (
+            f" (Still refused after retrying. A notebook that has reached its source limit -"
+            f" {FREE_TIER_MAX_SOURCES} on free accounts - answers this way too; remove sources in the web app"
+            f" or narrow the range with --start-year.)"
         )
     return message or error.get("status", "") or resp.reason
 
@@ -327,7 +350,18 @@ class NotebookClient:
         safe = method == "GET"
         attempt = 0
         while True:
-            hdrs = {"Authorization": f"Bearer {self._token()}"}
+            try:
+                token = self._token()
+            except SetupError:
+                raise
+            except Exception as exc:  # e.g. google-auth RefreshError; that package is optional, so no narrower type
+                raise NotebookAPIError(
+                    0,
+                    f"could not get an access token ({exc}). Sign in again and retry: delete the token cache,"
+                    f" or re-run `gcloud auth application-default login` with the notebook scope.",
+                    fatal=True,
+                ) from exc
+            hdrs = {"Authorization": f"Bearer {token}"}
             if self.project:
                 hdrs["x-goog-user-project"] = self.project
             hdrs.update(headers or {})
@@ -393,6 +427,7 @@ Notebook authentication is not configured. Pick one:
      1. https://console.cloud.google.com -> create/select a project
      2. Enable the "Gemini Notebook API" (notebook.googleapis.com)
      3. Google Auth Platform -> Data Access -> add scope {NOTEBOOK_SCOPE}
+        and Audience -> Test users -> add your own Google account
      4. Clients -> Create client -> Desktop app -> download the JSON as
         client_secret.json next to where you run this command
         (or pass --client-secret PATH)
@@ -426,8 +461,21 @@ def _oauth_token_provider(client_secret: Path, token_cache: Path) -> Callable[[]
             fh.write(creds.to_json())
 
     def login():
-        flow = InstalledAppFlow.from_client_secrets_file(str(client_secret), [NOTEBOOK_SCOPE])
-        return flow.run_local_server(port=0)
+        try:
+            flow = InstalledAppFlow.from_client_secrets_file(str(client_secret), [NOTEBOOK_SCOPE])
+        except (ValueError, KeyError, OSError) as exc:
+            raise SetupError(
+                f"{client_secret} is not a usable OAuth client file ({exc}).\n"
+                "Download it again: Google Cloud Console -> Google Auth Platform -> Clients -> your Desktop app client."
+            ) from exc
+        try:
+            return flow.run_local_server(port=0)
+        except Exception as exc:  # consent refused, browser closed, local port blocked...
+            raise SetupError(
+                f"Google sign-in did not complete: {exc}\n"
+                "If Google reports that the app is blocked, add your account under"
+                " Google Auth Platform -> Audience -> Test users (see docs/notebooklm.md)."
+            ) from exc
 
     creds = None
     if token_cache.exists():
@@ -474,10 +522,10 @@ def build_auth(
     client_secret: Optional[Path], token_cache: Path, project: Optional[str]
 ) -> tuple[Callable[[], str], Optional[str]]:
     """Returns (token provider, quota project). Tries env token, OAuth client, then gcloud ADC."""
-    project = project or os.environ.get(PROJECT_ENV)
+    env_project = os.environ.get(PROJECT_ENV)
     env_token = os.environ.get(ACCESS_TOKEN_ENV)
     if env_token:
-        return (lambda: env_token), project
+        return (lambda: env_token), project or env_project
 
     if client_secret is None:
         client_secret = next((Path(p) for p in CLIENT_SECRET_CANDIDATES if Path(p).exists()), None)
@@ -486,9 +534,12 @@ def build_auth(
 
     try:
         if client_secret is not None:
+            # An OAuth client's token already belongs to the client's own project, so the
+            # quota-project header is sent only when --project asks for it. Picking up an
+            # unrelated GOOGLE_CLOUD_PROJECT from the shell would get every request refused.
             return _oauth_token_provider(client_secret, token_cache), project
         provider, adc_project = _adc_token_provider()
-        return provider, project or adc_project
+        return provider, project or env_project or adc_project
     except ImportError as exc:
         hint = "Missing Google auth packages. Run:\n  pip install google-auth-oauthlib\n"
         raise SetupError(hint if client_secret is not None else f"{hint}\n{SETUP_HELP}") from exc
@@ -502,6 +553,7 @@ class SyncResult:
     skipped: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)  # display name -> reason
     still_processing: list[str] = field(default_factory=list)
+    not_attempted: list[str] = field(default_factory=list)  # left over after a fatal error
 
     @property
     def ok(self) -> bool:
@@ -595,14 +647,21 @@ def sync_to_notebook(
         except (NotebookAPIError, OSError) as exc:
             result.failed[letter.display_name] = str(exc)
             print(f"  [FAIL] {letter.display_name}: {exc}")
-            if isinstance(exc, NotebookAPIError) and exc.status in (401, 403, 404):
-                break  # an auth or notebook problem will not fix itself for the next file
+            if isinstance(exc, NotebookAPIError) and exc.fatal:
+                result.not_attempted = [later.display_name for later in todo[index + 1:]]
+                if result.not_attempted:
+                    print(f"  [STOP] Not attempting the remaining {len(result.not_attempted)} letters.")
+                break
 
     if wait and new_sources:
         print(f"  [WAIT] Processing {len(new_sources)} new sources...")
-        finished, pending = wait_until_processed(
-            client, notebook["name"], new_sources, timeout=wait_timeout, sleep=sleep
-        )
+        try:
+            finished, pending = wait_until_processed(
+                client, notebook["name"], new_sources, timeout=wait_timeout, sleep=sleep
+            )
+        except NotebookAPIError as exc:  # the uploads above still happened: report them
+            print(f"  [WARN] Could not confirm processing: {exc}")
+            finished, pending = {}, set(new_sources)
         for name, source in finished.items():
             if source.get("state") == "FAILED":
                 reason = source.get("error", {}).get("message", "processing failed")
@@ -691,7 +750,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     title = result.notebook.get("displayName") or args.notebook_title
     print(f"\n  [DONE] Notebook '{title}' ({result.notebook['name']})")
-    print(f"         added {len(result.added)}, already there {len(result.skipped)}, failed {len(result.failed)}")
+    print(f"         added {len(result.added)}, already there {len(result.skipped)}, failed {len(result.failed)}"
+          + (f", not attempted {len(result.not_attempted)}" if result.not_attempted else ""))
     if result.still_processing:
         print(f"  [INFO] {len(result.still_processing)} sources are still processing; they will finish on their own.")
     if result.failed:

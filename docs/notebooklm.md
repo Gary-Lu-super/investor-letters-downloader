@@ -54,14 +54,22 @@ python -m shareholder_letters --start-year 2000 --end-year 2024 --notebook
 1. In the [Google Cloud Console](https://console.cloud.google.com/), create or select a project
 2. Enable the **Gemini Notebook API** (`notebook.googleapis.com`)
 3. **Google Auth Platform → Data Access**: add the scope `https://www.googleapis.com/auth/notebook`
-4. **Clients → Create client → Desktop app**: download the JSON and save it as `client_secret.json` in the directory you run the command from
-5. Run:
+4. **Google Auth Platform → Audience → Test users**: add your own Google account (see the note below)
+5. **Clients → Create client → Desktop app**: download the JSON and save it as `client_secret.json` in the directory you run the command from
+6. Run:
 
    ```bash
    python -m shareholder_letters --notebook
    ```
 
-   The first run opens a browser to ask for your consent. After that the token is cached under `~/.config/shareholder-letters/` and you are not asked again.
+   The first run opens a browser to ask for your consent. After that the token is cached under `~/.config/shareholder-letters/`.
+
+> **About the "Testing" status.** A new OAuth app for a personal account starts with the audience set to *External* and the publishing status *Testing*. While it is in Testing:
+>
+> - Only accounts listed under **Test users** can sign in. If you skip step 4, Google blocks the sign-in.
+> - Google expires the authorization **7 days** after consent. When that happens the program simply opens the browser again so you can sign in once more.
+>
+> To avoid the weekly sign-in, publish the app (**Audience → Publish app**, status *In production*). Google may then show an "unverified app" warning during sign-in, which is expected for a personal tool.
 
 ### Option B: gcloud
 
@@ -91,6 +99,8 @@ python -m shareholder_letters --notebook
 - **Safe to re-run**: a source that is already in the notebook under the same name is skipped, so only missing ones are added (for example the new letter each year).
   Sources that previously failed processing (`FAILED`) are uploaded again.
 - Uploads are paced automatically (the API allows 20 sources per minute per user); on `429` the program waits as the server instructs and retries.
+- If the API still answers `429` after the retries, the run stops instead of trying every remaining letter. A notebook that has reached its source limit answers this way too.
+- If sign-in or permissions fail part-way, the run stops and still reports what was added and how many letters were not attempted. Re-running picks up where it left off.
 - After uploading, the program waits until each source is `ACTIVE` or `FAILED` before reporting the result.
 - When it finishes, open the notebook at <https://notebook.google.com> and start asking questions.
 
