@@ -1,56 +1,26 @@
-"""Unified CLI dispatcher.
+"""Command-line entry point.
 
 Usage:
-    python -m shareholder_letters jpm-dimon [--out DIR] [--start-year YEAR]
-    python -m shareholder_letters investors  [--gdrive] [--notebook] [--skip-download]
-    python -m shareholder_letters dimon-youtube [--out DIR] [--no-search]
-
-Each subcommand forwards remaining argv to the underlying script's main().
+    python -m shareholder_letters                 # download the letters to data/berkshire/
+    python -m shareholder_letters --notebook      # ...and also add them to NotebookLM
+    python -m shareholder_letters --help
 """
 from __future__ import annotations
 
+import os
 import sys
+from typing import Optional
+
+from . import fetch_berkshire
 
 
-USAGE = """\
-Shareholder Letters Archive — unified CLI
-
-Subcommands:
-  jpm-dimon       Download Jamie Dimon's JPMorgan Chase shareholder letters (2005-)
-  investors       Download letters from 6 legendary investors (Buffett, Marks, ...)
-  dimon-youtube   Collect 2026 YouTube videos featuring Jamie Dimon (metadata + captions)
-
-Examples:
-  python -m shareholder_letters jpm-dimon --out data/jpm_dimon
-  python -m shareholder_letters investors --gdrive
-  python -m shareholder_letters dimon-youtube --out data/dimon_youtube
-
-Run any subcommand with --help for detailed flags.
-"""
-
-
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if not argv or argv[0] in {"-h", "--help"}:
-        print(USAGE)
-        return 0
-
-    cmd, rest = argv[0], argv[1:]
-    sys.argv = [f"shareholder_letters {cmd}", *rest]
-
-    if cmd == "jpm-dimon":
-        from . import fetch_jpm_dimon
-        return fetch_jpm_dimon.main() or 0
-    if cmd == "investors":
-        from . import fetch_investor_letters
-        return fetch_investor_letters.main() or 0
-    if cmd == "dimon-youtube":
-        from . import fetch_dimon_youtube
-        return fetch_dimon_youtube.main() or 0
-
-    print(f"Unknown subcommand: {cmd}\n", file=sys.stderr)
-    print(USAGE, file=sys.stderr)
-    return 2
+    if argv[:1] == ["berkshire"]:  # earlier versions used subcommands; keep that spelling working
+        argv = argv[1:]
+    if os.path.basename(sys.argv[0]) == "__main__.py":  # nicer usage line under `python -m`
+        sys.argv[0] = "python -m shareholder_letters"
+    return fetch_berkshire.main(argv)
 
 
 if __name__ == "__main__":

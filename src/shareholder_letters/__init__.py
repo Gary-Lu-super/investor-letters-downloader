@@ -1,3 +1,3 @@
-"""Shareholder Letters Archive — unified downloader for legendary investor letters."""
+"""Download Berkshire Hathaway shareholder letters to your machine, optionally into NotebookLM."""
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"

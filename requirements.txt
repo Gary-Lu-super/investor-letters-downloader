@@ -1,13 +1,6 @@
-# Required for fetch_investor_letters
+# Required: download the letters to your machine
 requests>=2.31.0
 beautifulsoup4>=4.12.0
-tqdm>=4.66.0
 
-# Optional: PDF text extraction (used by fetch_jpm_dimon)
-# Prefer PyMuPDF; pypdf is the fallback.
-pymupdf>=1.24.0
-pypdf>=4.0.0
-
-# Optional: Google Drive upload (only needed for `--gdrive`)
-google-api-python-client>=2.120.0
+# Optional: Google sign-in, only needed for --notebook (Gemini Notebook / NotebookLM)
 google-auth-oauthlib>=1.2.0

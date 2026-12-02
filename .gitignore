@@ -1,6 +1,8 @@
 # --- Downloaded data (regenerable; too large for GitHub) ---
 data/*
 !data/.gitkeep
+# Output folders of earlier versions of this project. Kept ignored on purpose:
+# anyone who still has them locally must not commit the letters inside.
 investor_letters/
 buffett_letters/
 Howard_Marks_Memos/
@@ -14,11 +16,23 @@ txt/
 logs/
 *.pdf
 *.PDF
+# Letter formats are ignored wherever they land, not only under data/:
+# the letters are copyrighted and this repository is code-only.
+*.html
+*.htm
+*.txt
+!requirements.txt
+*.epub
+*.docx
+*.part
 
-# --- Google Drive credentials (NEVER commit) ---
+# --- Google credentials and tokens (NEVER commit) ---
 credentials.json
+client_secret*.json
+*token*.json
 gdrive_token.pickle
 *.pickle
+.env
 
 # --- Python ---
 __pycache__/
